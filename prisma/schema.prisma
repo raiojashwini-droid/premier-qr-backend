@@ -1,0 +1,81 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model qr_records {
+  id                  Int                 @id @default(autoincrement()) @db.UnsignedInt
+  unique_qr_id        String              @unique(map: "uq_qr_records_unique_qr_id") @db.Char(36)
+  statement_reference String              @unique(map: "uq_qr_records_statement_reference") @db.VarChar(64)
+  account_holder_name String              @db.VarChar(150)
+  account_number      String              @db.VarChar(64)
+  opening_balance     Decimal             @db.Decimal(18, 2)
+  closing_balance     Decimal             @db.Decimal(18, 2)
+  from_date           DateTime            @db.Date
+  to_date             DateTime            @db.Date
+  generated_on        DateTime            @default(now()) @db.DateTime(0)
+  status              qr_records_status   @default(active)
+  verification_count  Int                 @default(0) @db.UnsignedInt
+  last_verified_at    DateTime?           @db.DateTime(0)
+  created_by          Int?                @db.UnsignedInt
+  created_at          DateTime            @default(now()) @db.DateTime(0)
+  updated_at          DateTime            @default(now()) @db.DateTime(0)
+  users               users?              @relation(fields: [created_by], references: [id], map: "fk_qr_records_created_by")
+  verification_logs   verification_logs[]
+
+  @@index([account_holder_name], map: "idx_qr_records_account_holder_name")
+  @@index([account_number], map: "idx_qr_records_account_number")
+  @@index([created_at], map: "idx_qr_records_created_at")
+  @@index([created_by], map: "idx_qr_records_created_by")
+  @@index([status], map: "idx_qr_records_status")
+  @@index([updated_at], map: "idx_qr_records_updated_at")
+}
+
+model schema_migrations {
+  id         Int      @id @default(autoincrement()) @db.UnsignedInt
+  filename   String   @unique(map: "uq_schema_migrations_filename") @db.VarChar(255)
+  applied_at DateTime @default(now()) @db.DateTime(0)
+}
+
+model users {
+  id            Int          @id @default(autoincrement()) @db.UnsignedInt
+  name          String       @db.VarChar(120)
+  email         String       @unique(map: "uq_users_email")
+  password_hash String       @db.VarChar(255)
+  role          users_role   @default(admin)
+  is_active     Boolean      @default(true)
+  created_at    DateTime     @default(now()) @db.DateTime(0)
+  updated_at    DateTime     @default(now()) @db.DateTime(0)
+  qr_records    qr_records[]
+
+  @@index([role, is_active], map: "idx_users_role_active")
+}
+
+model verification_logs {
+  id                     BigInt     @id @default(autoincrement()) @db.UnsignedBigInt
+  qr_record_id           Int        @db.UnsignedInt
+  verification_number    Int        @db.UnsignedInt
+  verification_reference String     @unique(map: "uq_verification_logs_reference") @db.VarChar(64)
+  verified_from_date     DateTime   @db.Date
+  verified_to_date       DateTime   @db.Date
+  verified_at            DateTime   @default(now()) @db.DateTime(0)
+  created_at             DateTime   @default(now()) @db.DateTime(0)
+  qr_records             qr_records @relation(fields: [qr_record_id], references: [id], onDelete: Cascade, map: "fk_verification_logs_qr_record")
+
+  @@index([qr_record_id], map: "idx_verification_logs_qr_record_id")
+  @@index([verified_at], map: "idx_verification_logs_verified_at")
+}
+
+enum users_role {
+  admin
+  demo
+}
+
+enum qr_records_status {
+  active
+  inactive
+}
